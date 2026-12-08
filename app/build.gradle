@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'at.netspeed.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'at.netspeed.app'
+        minSdk 26
+        targetSdk 35
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+
+    // Eigener, fester Schlüssel: so lassen sich spätere Versionen einfach drüber installieren.
+    signingConfigs {
+        release {
+            storeFile file('release.jks')
+            storePassword 'netspeed'
+            keyAlias 'netspeed'
+            keyPassword 'netspeed'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
