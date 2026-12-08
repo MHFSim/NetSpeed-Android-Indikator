@@ -28,7 +28,8 @@ public class SpeedService extends Service {
     static final String ACTION_STOP = "at.netspeed.app.STOP";
     private static final String CHANNEL_ID = "speed";
     private static final int NOTIFICATION_ID = 1;
-    private static final long INTERVAL_MS = 1000;
+    private static final long POLL_MS = 200;
+    private static final long DISPLAY_MS = 1000;
 
     private static volatile boolean running;
 
@@ -37,9 +38,8 @@ public class SpeedService extends Service {
     private NotificationManager nm;
     private Notification.Builder builder;
 
-    private long lastRx = -1;
-    private long lastTx = -1;
-    private long lastTime;
+    private final RateMeter meter = new RateMeter();
+    private long lastDisplay;
     private boolean ticking;
 
     static boolean isRunning() {
@@ -62,8 +62,7 @@ public class SpeedService extends Service {
         @Override
         public void run() {
             measureAndShow();
-            long delay = INTERVAL_MS - (SystemClock.elapsedRealtime() % INTERVAL_MS);
-            handler.postDelayed(this, delay);
+            handler.postDelayed(this, POLL_MS);
         }
     };
 
@@ -147,7 +146,8 @@ public class SpeedService extends Service {
     private void startTicking() {
         if (ticking) return;
         ticking = true;
-        lastRx = -1; // Messung neu beginnen, sonst gäbe es einen falschen Sprung
+        meter.reset(); // Messung neu beginnen, sonst gäbe es einen falschen Sprung
+        lastDisplay = 0;
         handler.post(tick);
     }
 
@@ -163,20 +163,11 @@ public class SpeedService extends Service {
         if (rx == TrafficStats.UNSUPPORTED || tx == TrafficStats.UNSUPPORTED) {
             return;
         }
-        if (lastRx < 0) {
-            lastRx = rx;
-            lastTx = tx;
-            lastTime = now;
-            show(0, 0);
-            return;
+        meter.add(now, rx, tx);
+        if (now - lastDisplay >= DISPLAY_MS) {
+            lastDisplay = now;
+            show(meter.down(), meter.up());
         }
-        long dt = Math.max(1, now - lastTime);
-        long down = Math.max(0, (rx - lastRx) * 1000 / dt);
-        long up = Math.max(0, (tx - lastTx) * 1000 / dt);
-        lastRx = rx;
-        lastTx = tx;
-        lastTime = now;
-        show(down, up);
     }
 
     private void show(long down, long up) {
